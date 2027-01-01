@@ -3,10 +3,14 @@ from tensorflow.keras.models import load_model
 from tensorflow.keras.preprocessing.image import load_img, img_to_array
 import numpy as np
 import os
+from pathlib import Path
+from model.labels import read_class_names, validate_model_class_count
 
 app = Flask(__name__)
-model = load_model('model/food_classification_model.h5')
-classes = ['apple_pie', 'baby_back_ribs', '...']  # Add all your class names here
+model_dir = Path(__file__).resolve().parent / 'model'
+classes = read_class_names(model_dir / 'class_names.json')
+model = load_model(str(model_dir / 'food_classification_model.h5'))
+validate_model_class_count(model, classes)
 
 @app.route('/', methods=['GET', 'POST'])
 def index():
@@ -24,7 +28,7 @@ def index():
             x = np.expand_dims(x, axis=0)
             x = x / 255.0
             prediction = model.predict(x)
-            predicted_class = classes[np.argmax(prediction)]
+            predicted_class = classes[int(np.argmax(prediction, axis=1)[0])]
             return f'Predicted class: {predicted_class}'
     return render_template('index.html')
 

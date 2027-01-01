@@ -18,34 +18,28 @@ Flask find [the form](../templates/index.html) one directory higher.
    returns its index as JSON. A filename extension alone cannot guarantee a
    decodable image. Decode and prediction exceptions can result in HTTP 500.
 
-The separate [app.py](../app.py) serves the same HTML but handles uploads at
-`POST /`. It returns plain text and has just two food names and an ellipsis
-in its label list. Higher indices can raise `IndexError`. Submitting the
-shared form to this server gives a 404 at `/predict`.
+The separate [app.py](../app.py) handles uploads at `POST /` and returns the
+food name as plain text. It reads the output-index order from
+[`model/class_names.json`](../model/class_names.json) and checks that the
+model has the same number of outputs. Submitting the shared form to this
+server gives a 404 at `/predict`. The package app continues to return an index.
 
 ## Train a model
 
 Install the [README dependencies](../README.md#run-locally) first. Training
 uses one subdirectory per category in `Datasets/Images/`. The checkout has
-101 categories, matching the fixed 101-unit softmax output.
+101 categories. The softmax width is taken from the training generator's
+class mapping.
 
-[train.py](../model/train.py) resolves both paths from the working directory.
-Run these commands from the repository root in a fresh checkout. The nested
-directory handles the script's relative save path. Back up any existing
-weights at either location before rerunning.
+[train.py](../model/train.py) resolves paths relative to the script and saves
+the weights and class names in `model/`. Back up existing weights and their
+class names before rerunning. From the repository root, run
 
 ```sh
-cd model
-python -c "from pathlib import Path; Path('model').mkdir(exist_ok=True)"
-python train.py
-cd ..
-python -c "from shutil import copyfile; copyfile('model/model/food_classification_model.h5', 'model/food_classification_model.h5')"
+python model/train.py
 ```
 
-Only copy after training completes successfully. Running from inside
-`model/` lets the script find `../Datasets/Images`. Both servers load the
-copied H5 file at import time from the repository root. Restart after changing
-weights.
+Both servers load the H5 file at import time. Restart after changing weights.
 
 The generator splits off 20% for validation and uses batches of 32. Both
 subsets share the same rescaling, shear, zoom and horizontal flip settings.
@@ -54,10 +48,12 @@ and the softmax classifier. Training uses Adam and categorical cross-entropy
 for 25 epochs. The final printed accuracy uses the augmented validation
 subset. There is no separate test evaluation in the script.
 
-To retain human-readable labels, capture `train_generator.class_indices`
-when training. It maps directory names to indices. Invert that mapping for
-display and keep it with the matching weights. The script currently saves
-only the model.
+Training writes `class_names.json` in output-index order using
+`train_generator.class_indices`. Keep this file paired with the exact weights
+that produced it. The checked-in list follows the default directory ordering
+for the included dataset. For externally supplied weights, obtain the matching
+mapping from their training run. Matching output counts alone cannot establish
+that the class order is correct.
 
 ## HTTP checks
 

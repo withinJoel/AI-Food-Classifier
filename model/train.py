@@ -1,11 +1,17 @@
 import numpy as np
 import tensorflow as tf
+from pathlib import Path
 from tensorflow.keras.preprocessing.image import ImageDataGenerator
 from tensorflow.keras.models import Sequential
 from tensorflow.keras.layers import Conv2D, MaxPooling2D, Flatten, Dense, Dropout
+if __package__:
+    from .labels import write_class_names
+else:
+    from labels import write_class_names
 
 # Path to the dataset
-data_path = '../Datasets/Images'
+model_dir = Path(__file__).resolve().parent
+data_path = str(model_dir.parent / 'Datasets' / 'Images')
 
 # ImageDataGenerator for data augmentation and normalization
 datagen = ImageDataGenerator(
@@ -33,6 +39,9 @@ validation_generator = datagen.flow_from_directory(
     subset='validation'
 )
 
+if train_generator.class_indices != validation_generator.class_indices:
+    raise ValueError('Training and validation class mappings differ')
+
 # Build the model
 model = Sequential()
 model.add(Conv2D(32, (3, 3), activation='relu', input_shape=(150, 150, 3)))
@@ -44,7 +53,7 @@ model.add(MaxPooling2D((2, 2)))
 model.add(Flatten())
 model.add(Dense(512, activation='relu'))
 model.add(Dropout(0.5))
-model.add(Dense(101, activation='softmax'))  # Adjust the number of classes as needed
+model.add(Dense(len(train_generator.class_indices), activation='softmax'))
 
 # Compile the model
 model.compile(optimizer='adam', loss='categorical_crossentropy', metrics=['accuracy'])
@@ -62,5 +71,6 @@ history = model.fit(
 loss, accuracy = model.evaluate(validation_generator)
 print(f'Validation accuracy: {accuracy * 100:.2f}%')
 
-# Save the model
-model.save('model/food_classification_model.h5')
+# Save the model and its class order together.
+model.save(str(model_dir / 'food_classification_model.h5'))
+write_class_names(model_dir / 'class_names.json', train_generator.class_indices)
